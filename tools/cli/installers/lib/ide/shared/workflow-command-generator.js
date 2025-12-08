@@ -112,6 +112,11 @@ class WorkflowCommandGenerator {
     // To: {project-root}/{bmad_folder}/bmm/workflows/.../workflow.yaml
     let workflowPath = workflow.path;
 
+    const withProjectRoot = (p) => {
+      if (!p) return p;
+      return p.startsWith('{project-root}/') ? p : `{project-root}/${p}`;
+    };
+
     // Extract the relative path from source
     if (workflowPath.includes('/src/modules/')) {
       const match = workflowPath.match(/\/src\/modules\/(.+)/);
@@ -125,12 +130,19 @@ class WorkflowCommandGenerator {
       }
     }
 
+    // Anchor paths to project root to prevent IDEs from resolving relative to module folders
+    workflowPath = withProjectRoot(workflowPath);
+
+    // Core workflow is always at the BMAD root
+    const coreWorkflowPath = withProjectRoot(`${this.bmadFolderName}/core/tasks/workflow.xml`);
+
     // Replace template variables
     return template
       .replaceAll('{{name}}', workflow.name)
       .replaceAll('{{module}}', workflow.module)
       .replaceAll('{{description}}', workflow.description)
       .replaceAll('{{workflow_path}}', workflowPath)
+      .replaceAll('{{core_workflow_path}}', coreWorkflowPath)
       .replaceAll('{bmad_folder}', this.bmadFolderName)
       .replaceAll('{*bmad_folder*}', '{bmad_folder}');
   }
@@ -218,6 +230,9 @@ When running any workflow:
       if (match) {
         transformed = `{project-root}/${this.bmadFolderName}/core/${match[1]}`;
       }
+    } else if (!workflowPath.startsWith('{project-root}/')) {
+      // Already an installed path (e.g., ".bmad/bmm/...") - anchor to project root
+      transformed = `{project-root}/${workflowPath}`;
     }
 
     return transformed;
